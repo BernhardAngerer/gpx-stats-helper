@@ -53,8 +53,8 @@ import static at.bernhardangerer.gpxStatsHelper.util.Constants.SPACE;
 import static at.bernhardangerer.gpxStatsHelper.util.Constants.THREE;
 import static at.bernhardangerer.gpxStatsHelper.util.Constants.TWO_DECIMAL_FORMAT;
 import static at.bernhardangerer.gpxStatsHelper.util.DateTimeUtil.calcDateTimeDifference;
+import static at.bernhardangerer.gpxStatsHelper.util.DateTimeUtil.calcDateTimeDifferenceInSeconds;
 import static at.bernhardangerer.gpxStatsHelper.util.DateTimeUtil.convertFromSeconds;
-import static at.bernhardangerer.gpxStatsHelper.util.DateTimeUtil.convertToSeconds;
 import static at.bernhardangerer.gpxStatsHelper.util.WaypointUtil.formatWaypoint;
 
 public final class Example {
@@ -74,7 +74,7 @@ public final class Example {
         "checkstyle:MethodLength", "checkstyle:JavaNCSS"})
     public static void main(final String[] args) {
         final String pathName = "example/example1.gpx";
-        final Gpx gpx = GpxReader.fromFile(pathName);
+        final Gpx gpx = GpxReader.fromClasspath(pathName);
         System.out.println("File: \"" + pathName + ESCAPE_DOUBLE_QUOTES);
         final SlopeSensitivity slopeSensitivity = SlopeSensitivity.HIGHEST;
 
@@ -167,10 +167,11 @@ public final class Example {
             System.out.println("Longitude Range: " + boundingBox.minLon() + " => " + boundingBox.maxLon());
 
             System.out.println("\n⏱\uFE0F Time & Duration");
-            DateTimeSegments durationTotal = null;
+            Long durationTotal = null;
             if (firstWaypoint.getTime() != null && lastWaypoint.getTime() != null) {
-                durationTotal = calcDateTimeDifference(firstWaypoint.getTime(), lastWaypoint.getTime());
-                System.out.println("Duration (Total): " + durationTotal.format() + SPACE + H);
+                durationTotal = calcDateTimeDifferenceInSeconds(firstWaypoint.getTime(), lastWaypoint.getTime());
+                final DateTimeSegments displayDuration = calcDateTimeDifference(firstWaypoint.getTime(), lastWaypoint.getTime());
+                System.out.println("Duration (Total): " + displayDuration.format() + SPACE + H);
             }
 
             final Long durationInMotion = DurationInMotionCalculator.fromTrack(track);
@@ -179,7 +180,7 @@ public final class Example {
             }
 
             if (durationTotal != null && durationInMotion != null) {
-                final long durationAtRest = convertToSeconds(durationTotal) - durationInMotion;
+                final long durationAtRest = durationTotal - durationInMotion;
                 System.out.println("Duration (Rest): " + convertFromSeconds(durationAtRest).format() + SPACE + H);
             }
 
@@ -202,7 +203,7 @@ public final class Example {
             }
 
             if (durationTotal != null) {
-                final double paceTotal = PaceUtil.calculatePace(totalDistance, convertToSeconds(durationTotal));
+                final double paceTotal = PaceUtil.calculatePace(totalDistance, durationTotal);
                 System.out.println("Pace Average (Total): " + PaceUtil.format(paceTotal) + SPACE + MIN_PER_KM);
             }
             if (durationInMotion != null) {

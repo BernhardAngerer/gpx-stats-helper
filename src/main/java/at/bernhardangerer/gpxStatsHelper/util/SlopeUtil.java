@@ -17,13 +17,15 @@ public final class SlopeUtil {
      *
      * @param waypoint1 First waypoint
      * @param waypoint2 Second waypoint
-     * @return Slope in Percent
+     * @return slope in percent, or {@code null} if a measurement is missing or horizontal distance is zero
      */
     public static Double calcSlopePercent(final Waypoint waypoint1, final Waypoint waypoint2) {
         if (waypoint1 != null && waypoint1.getLat() != null && waypoint1.getLon() != null && waypoint1.getEle() != null
                 && waypoint2 != null && waypoint2.getLat() != null && waypoint2.getLon() != null && waypoint2.getEle() != null) {
-            return calcSlopePercent(waypoint1.getLat().doubleValue(), waypoint2.getLat().doubleValue(), waypoint1.getLon().doubleValue(),
+            final double slope = calcSlopePercent(
+                    waypoint1.getLat().doubleValue(), waypoint2.getLat().doubleValue(), waypoint1.getLon().doubleValue(),
                     waypoint2.getLon().doubleValue(), waypoint1.getEle().doubleValue(), waypoint2.getEle().doubleValue());
+            return Double.isFinite(slope) ? slope : null;
         }
 
         return null;
@@ -41,13 +43,13 @@ public final class SlopeUtil {
      * @param lon2 Longitude of the second point (in decimal degrees)
      * @param ele1 Elevation of the first point (in meters)
      * @param ele2 Elevation of the second point (in meters)
-     * @return Slope in Percent
+     * @return slope in percent, or {@link Double#NaN} when horizontal distance is zero
      */
     public static double calcSlopePercent(final double lat1, final double lat2, final double lon1,
                                           final double lon2, final double ele1, final double ele2) {
         final double distanceMeters = DistanceUtil.calcHaversineDistance(lat1, lat2, lon1, lon2);
         final double deltaElevation = ele2 - ele1;
 
-        return (deltaElevation / distanceMeters) * ONE_HUNDRED;
+        return distanceMeters == 0 ? Double.NaN : (deltaElevation / distanceMeters) * ONE_HUNDRED;
     }
 }

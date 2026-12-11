@@ -3,6 +3,7 @@ package at.bernhardangerer.gpxStatsHelper.util;
 import at.bernhardangerer.gpxStatsHelper.model.DateTimeSegments;
 import at.bernhardangerer.gpxStatsHelper.model.TimeSegments;
 
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
@@ -90,7 +91,7 @@ public final class DateTimeUtil {
             throw new IllegalArgumentException(INVALID_TIME);
         }
 
-        return ChronoUnit.SECONDS.between(startTime, endTime);
+        return Duration.between(startTime, endTime).toSeconds();
     }
 
     /**
@@ -109,8 +110,8 @@ public final class DateTimeUtil {
     }
 
     /**
-     * Converts a {@link DateTimeSegments} instance into total number of seconds.
-     * Note: Only hours, minutes, and seconds fields are considered.
+     * Converts the hours, minutes, and seconds fields to seconds.
+     * Use {@link #calcDateTimeDifferenceInSeconds(LocalDateTime, LocalDateTime)} for total elapsed time.
      *
      * @param dateTimeSegments object containing time units
      * @return total time in seconds

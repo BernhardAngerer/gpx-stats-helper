@@ -44,8 +44,8 @@ public final class DistanceUtil {
 
     /**
      * Calculate distance between two waypoints
-     * taking into account height difference. If you are not interested in height
-     * difference pass 0.0. Uses Haversine method as its base.
+     * taking into account height difference when both waypoints have elevation.
+     * Otherwise, use horizontal Haversine distance.
      *
      * @param waypoint1 First waypoint
      * @param waypoint2 Second waypoint
@@ -54,8 +54,11 @@ public final class DistanceUtil {
     static Double calcDistance(final Waypoint waypoint1, final Waypoint waypoint2) {
         if (waypoint1 != null && waypoint1.getLat() != null && waypoint1.getLon() != null
                 && waypoint2 != null && waypoint2.getLat() != null && waypoint2.getLon() != null) {
-            final double elevation1 = waypoint1.getEle() != null ? waypoint1.getEle().doubleValue() : 0;
-            final double elevation2 = waypoint2.getEle() != null ? waypoint2.getEle().doubleValue() : 0;
+            if (waypoint1.getEle() == null || waypoint2.getEle() == null) {
+                return calcHaversineDistance(waypoint1, waypoint2);
+            }
+            final double elevation1 = waypoint1.getEle().doubleValue();
+            final double elevation2 = waypoint2.getEle().doubleValue();
             return calcDistance(waypoint1.getLat().doubleValue(), waypoint2.getLat().doubleValue(), waypoint1.getLon().doubleValue(),
                     waypoint2.getLon().doubleValue(), elevation1, elevation2);
         }

@@ -8,14 +8,33 @@ import org.junit.jupiter.api.Test;
 
 import java.io.File;
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class GpxReaderTest {
+
+    @Test
+    void roundTripPreservesInstantAndFractionalSeconds() {
+        final Gpx gpx = GpxReader.fromString("""
+                <gpx xmlns="http://www.topografix.com/GPX/1/1" version="1.1" creator="test">
+                    <wpt lat="47" lon="12"><time>2025-01-02T00:15:00.123456789+02:30</time></wpt>
+                    <wpt lat="47" lon="12"><time>2025-01-02T00:15:00.123+02</time></wpt>
+                </gpx>
+                """);
+        final LocalDateTime expected = LocalDateTime.of(2025, 1, 1, 21, 45, 0, 123_456_789);
+        assertEquals(expected, gpx.getWpt().get(0).getTime());
+        assertEquals(LocalDateTime.of(2025, 1, 1, 22, 15, 0, 123_000_000), gpx.getWpt().get(1).getTime());
+
+        final String xml = GpxWriter.toString(gpx);
+        assertTrue(xml.contains("<time>2025-01-01T21:45:00.123456789Z</time>"));
+        assertEquals(expected, GpxReader.fromString(xml).getWpt().get(0).getTime());
+    }
 
     @Test
     void fromStringSuccess() {

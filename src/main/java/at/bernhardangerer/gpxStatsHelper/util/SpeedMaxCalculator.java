@@ -6,23 +6,14 @@ import com.topografix.model.Waypoint;
 
 import java.util.List;
 
-import static at.bernhardangerer.gpxStatsHelper.util.DateTimeUtil.calcDateTimeDifferenceInSeconds;
-
 public final class SpeedMaxCalculator {
 
     private SpeedMaxCalculator() {
     }
 
     static Double fromWaypoints(final Waypoint fromWaypoint, final Waypoint toWaypoint) {
-        if (fromWaypoint != null && fromWaypoint.getEle() != null && toWaypoint != null && toWaypoint.getEle() != null
-                && fromWaypoint.getTime() != null && toWaypoint.getTime() != null) {
-            final Double distance = DistanceUtil.calcDistance(fromWaypoint, toWaypoint);
-            final long duration = calcDateTimeDifferenceInSeconds(fromWaypoint.getTime(), toWaypoint.getTime());
-            if (distance != null) {
-                return SpeedUtil.calculateSpeed(distance, duration);
-            }
-        }
-        return null;
+        final TimedDistance interval = TimedDistance.between(fromWaypoint, toWaypoint);
+        return interval == null ? null : interval.speed();
     }
 
     static Double fromWaypointList(final List<Waypoint> waypointList) {

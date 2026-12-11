@@ -10,6 +10,13 @@ import javax.xml.namespace.QName;
 import java.io.File;
 import java.io.IOException;
 import java.io.StringWriter;
+import java.nio.file.AtomicMoveNotSupportedException;
+import java.nio.file.FileAlreadyExistsException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+
+import static java.nio.file.StandardCopyOption.ATOMIC_MOVE;
+import static java.nio.file.StandardCopyOption.REPLACE_EXISTING;
 
 public final class GpxWriter {
 
@@ -58,24 +65,36 @@ public final class GpxWriter {
         ensureCreator(gpx);
 
         final File targetFile = new File(pathName);
+        final Path target = targetFile.toPath().toAbsolutePath();
+        Path temporaryFile = null;
         try {
-            final File parentDir = targetFile.getParentFile();
-            if (parentDir != null && !parentDir.exists()) {
-                if (!parentDir.mkdirs()) {
-                    throw new RuntimeException("Failed to create parent directory: " + parentDir.getAbsolutePath());
-                }
+            if (Files.isDirectory(target)) {
+                throw new IOException("Target is a directory: " + target);
             }
-
             final JAXBElement<Gpx> rootElement = createGpxJaxbElement(gpx);
             final Marshaller marshaller = createGpxMarshaller();
-            marshaller.marshal(rootElement, targetFile);
-
+            final Path parent = Files.createDirectories(target.getParent());
+            temporaryFile = Files.createTempFile(parent, ".gpx-", ".tmp");
+            marshaller.marshal(rootElement, temporaryFile.toFile());
+            replaceFile(temporaryFile, target);
             return targetFile;
-        } catch (JAXBException e) {
-            if (targetFile.exists() && !targetFile.delete()) {
-                System.err.println("Warning: Failed to delete corrupted file: " + targetFile.getAbsolutePath());
+        } catch (JAXBException | IOException | RuntimeException e) {
+            if (temporaryFile != null) {
+                try {
+                    Files.deleteIfExists(temporaryFile);
+                } catch (IOException cleanupFailure) {
+                    e.addSuppressed(cleanupFailure);
+                }
             }
             throw new RuntimeException("Failed to write GPX object to file: " + pathName, e);
+        }
+    }
+
+    private static void replaceFile(final Path source, final Path target) throws IOException {
+        try {
+            Files.move(source, target, ATOMIC_MOVE, REPLACE_EXISTING);
+        } catch (AtomicMoveNotSupportedException | FileAlreadyExistsException e) {
+            Files.move(source, target, REPLACE_EXISTING);
         }
     }
 

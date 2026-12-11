@@ -51,8 +51,14 @@ public final class DistanceCalculator {
             }
             final int end = start + windowSize - 1;
 
-            final Double slope = SlopeUtil.calcSlopePercent(waypoints.get(start), waypoints.get(end));
-            final Double distance = DistanceUtil.calcDistance(waypoints.get(iter), waypoints.get(iter + 1));
+            final Waypoint from = waypoints.get(iter);
+            final Waypoint to = waypoints.get(iter + 1);
+            final Double distance = DistanceUtil.calcDistance(from, to);
+            if (distance == null) {
+                continue;
+            }
+            final Double slope = from.getEle() == null || to.getEle() == null
+                    ? null : SlopeUtil.calcSlopePercent(waypoints.get(start), waypoints.get(end));
             final BigDecimal distBd = BigDecimal.valueOf(distance);
 
             classifyDistance(result, slope, threshold, distBd);

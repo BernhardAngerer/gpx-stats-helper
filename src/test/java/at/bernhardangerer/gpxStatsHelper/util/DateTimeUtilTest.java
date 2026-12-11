@@ -14,6 +14,12 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 class DateTimeUtilTest {
 
     @Test
+    void elapsedSecondsIncludesWholeDays() {
+        final LocalDateTime start = LocalDateTime.of(2025, 1, 31, 12, 0);
+        assertEquals(90_000L, DateTimeUtil.calcDateTimeDifferenceInSeconds(start, start.plusHours(25)));
+    }
+
+    @Test
     void convertFromSeconds() {
         final TimeSegments result = DateTimeUtil.convertFromSeconds(4000L);
         assertNotNull(result);

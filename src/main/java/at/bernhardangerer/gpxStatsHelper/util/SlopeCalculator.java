@@ -77,8 +77,10 @@ public final class SlopeCalculator {
             final double avgSlopePercent = (slopeCount > 0) ? (totalSlope / slopeCount) : 0.0;
 
             final Double distance = DistanceUtil.calcDistance(waypointList.get(iter), waypointList.get(iter + 1));
-            final int roundedStep = roundToStep(avgSlopePercent, percentageStep, stepRoundingMode);
-            result.merge(roundedStep, distance, Double::sum);
+            if (distance != null) {
+                final int roundedStep = roundToStep(avgSlopePercent, percentageStep, stepRoundingMode);
+                result.merge(roundedStep, distance, Double::sum);
+            }
         }
 
         return result;

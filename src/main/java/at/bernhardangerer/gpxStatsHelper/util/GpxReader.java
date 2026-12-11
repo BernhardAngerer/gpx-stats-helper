@@ -4,8 +4,10 @@ import com.topografix.model.Gpx;
 import jakarta.xml.bind.JAXB;
 
 import java.io.File;
+import java.io.IOException;
+import java.io.InputStream;
 import java.io.StringReader;
-import java.net.URL;
+import java.io.UncheckedIOException;
 
 public final class GpxReader {
 
@@ -51,15 +53,28 @@ public final class GpxReader {
      * @throws IllegalArgumentException if {@code pathName} is {@code null}, empty, or the resource cannot be found
      */
     public static Gpx fromFile(final String pathName) {
+        return fromClasspath(pathName);
+    }
+
+    /**
+     * Reads a GPX resource from the classpath, including resources packaged in a JAR.
+     *
+     * @param pathName the classpath-relative resource path
+     * @return the parsed GPX data
+     * @throws IllegalArgumentException if the path is null, empty, or the resource cannot be found
+     * @throws UncheckedIOException if closing the resource fails
+     */
+    public static Gpx fromClasspath(final String pathName) {
         if (pathName == null || pathName.isEmpty()) {
             throw new IllegalArgumentException("pathName must not be null or empty");
         }
-        final URL resource = GpxReader.class.getClassLoader().getResource(pathName);
-        if (resource == null) {
-            throw new IllegalArgumentException("Resource not found: " + pathName);
+        try (InputStream resource = GpxReader.class.getClassLoader().getResourceAsStream(pathName)) {
+            if (resource == null) {
+                throw new IllegalArgumentException("Resource not found: " + pathName);
+            }
+            return JAXB.unmarshal(resource, Gpx.class);
+        } catch (IOException e) {
+            throw new UncheckedIOException("Failed to close GPX resource: " + pathName, e);
         }
-
-        final File file = new File(resource.getFile());
-        return fromFile(file);
     }
 }

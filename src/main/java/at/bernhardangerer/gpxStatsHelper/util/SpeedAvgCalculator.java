@@ -1,13 +1,10 @@
 package at.bernhardangerer.gpxStatsHelper.util;
 
-import at.bernhardangerer.gpxStatsHelper.model.SpeedMetrics;
 import com.topografix.model.Track;
 import com.topografix.model.TrackSegment;
 import com.topografix.model.Waypoint;
 
 import java.util.List;
-
-import static at.bernhardangerer.gpxStatsHelper.util.DateTimeUtil.calcDateTimeDifferenceInSeconds;
 
 public final class SpeedAvgCalculator {
 
@@ -16,74 +13,54 @@ public final class SpeedAvgCalculator {
     private SpeedAvgCalculator() {
     }
 
-    static SpeedMetrics fromWaypoints(final Waypoint fromWaypoint, final Waypoint toWaypoint) {
-        if (fromWaypoint != null && fromWaypoint.getEle() != null && toWaypoint != null && toWaypoint.getEle() != null
-                && fromWaypoint.getTime() != null && toWaypoint.getTime() != null) {
-            final Double distance = DistanceUtil.calcDistance(fromWaypoint, toWaypoint);
-            final long duration = calcDateTimeDifferenceInSeconds(fromWaypoint.getTime(), toWaypoint.getTime());
-            if (distance != null) {
-                final double speed = SpeedUtil.calculateSpeed(distance, duration);
-                if (speed > MOTION_MIN_SPEED) {
-                    return new SpeedMetrics(distance, duration);
-                }
-            }
-        }
-        return null;
+    static TimedDistance fromWaypoints(final Waypoint fromWaypoint, final Waypoint toWaypoint) {
+        final TimedDistance interval = TimedDistance.between(fromWaypoint, toWaypoint);
+        return interval != null && interval.speed() > MOTION_MIN_SPEED ? interval : null;
     }
 
-    static SpeedMetrics fromWaypointList(final List<Waypoint> waypointList) {
+    static TimedDistance fromWaypointList(final List<Waypoint> waypointList) {
         if (waypointList != null && waypointList.size() >= 2) {
-            SpeedMetrics speedMetrics = null;
+            TimedDistance total = null;
             for (int count = 0; (count + 1) < waypointList.size(); count++) {
-                final SpeedMetrics tempSpeedMetrics = fromWaypoints(waypointList.get(count), waypointList.get(count + 1));
-                if (tempSpeedMetrics != null) {
-                    if (speedMetrics == null) {
-                        speedMetrics = new SpeedMetrics();
-                    }
-                    speedMetrics.setDistance(speedMetrics.getDistance() + tempSpeedMetrics.getDistance());
-                    speedMetrics.setDuration(speedMetrics.getDuration() + tempSpeedMetrics.getDuration());
+                final TimedDistance interval = fromWaypoints(waypointList.get(count), waypointList.get(count + 1));
+                if (interval != null) {
+                    total = total == null ? interval : total.plus(interval);
                 }
             }
-            return speedMetrics;
+            return total;
         }
         return null;
     }
 
-    static SpeedMetrics fromTrackSegment(final TrackSegment trackSegment) {
+    static TimedDistance fromTrackSegment(final TrackSegment trackSegment) {
         if (trackSegment != null) {
             return fromWaypointList(trackSegment.getTrkpt());
         }
         return null;
     }
 
-    static SpeedMetrics fromTrackSegmentList(final List<TrackSegment> trackSegmentList) {
+    static TimedDistance fromTrackSegmentList(final List<TrackSegment> trackSegmentList) {
         if (trackSegmentList != null && !trackSegmentList.isEmpty()) {
-            SpeedMetrics speedMetrics = null;
+            TimedDistance total = null;
             for (final TrackSegment trackSegment : trackSegmentList) {
-                final SpeedMetrics tempSpeedMetrics = fromTrackSegment(trackSegment);
-                if (tempSpeedMetrics != null) {
-                    if (speedMetrics == null) {
-                        speedMetrics = new SpeedMetrics();
-                    }
-                    speedMetrics.setDistance(speedMetrics.getDistance() + tempSpeedMetrics.getDistance());
-                    speedMetrics.setDuration(speedMetrics.getDuration() + tempSpeedMetrics.getDuration());
+                final TimedDistance segment = fromTrackSegment(trackSegment);
+                if (segment != null) {
+                    total = total == null ? segment : total.plus(segment);
                 }
             }
-            return speedMetrics;
+            return total;
         }
         return null;
     }
 
     /**
-     * Calculate the average speed in kilometer per hour.
+     * Calculates the average speed in motion in kilometers per hour.
      *
-     * @param track
-     * @return average speed in kilometer per hour
+     * @param track the track to analyze
+     * @return average moving speed, or {@code null} if there are no usable moving intervals
      */
     public static Double fromTrack(final Track track) {
-        if (track != null) {
-            return SpeedUtil.calculateSpeed(fromTrackSegmentList(track.getTrkseg()));
-        }
-        return null;
+        final TimedDistance total = track == null ? null : fromTrackSegmentList(track.getTrkseg());
+        return total == null ? null : total.speed();
     }
 }

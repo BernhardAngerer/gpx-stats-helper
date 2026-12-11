@@ -1,6 +1,7 @@
 package at.bernhardangerer.gpxStatsHelper.util;
 
 import com.topografix.model.CopyrightType;
+import com.topografix.model.ExtensionsType;
 import com.topografix.model.Gpx;
 import com.topografix.model.MetadataType;
 import com.topografix.model.PersonType;
@@ -11,6 +12,7 @@ import org.apache.xml.security.Init;
 import org.apache.xml.security.c14n.Canonicalizer;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 import javax.xml.datatype.DatatypeConfigurationException;
 import javax.xml.datatype.DatatypeConstants;
@@ -23,6 +25,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.stream.Stream;
 
 import static at.bernhardangerer.gpxStatsHelper.util.WaypointUtil.createWaypoint;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -158,6 +161,26 @@ class GpxWriterTest {
     @Test
     void toFileFails() {
         assertThrows(IllegalArgumentException.class, () -> GpxWriter.toFile(null, null));
+    }
+
+    @Test
+    void failedSerializationPreservesExistingFile(@TempDir final Path directory) throws Exception {
+        final Path destination = directory.resolve("existing.gpx");
+        final String previousContents = "existing GPX contents";
+        Files.writeString(destination, previousContents);
+        final ExtensionsType extensions = new ExtensionsType();
+        extensions.getAny().add(new Object());
+        gpx.setExtensions(extensions);
+
+        assertThrows(RuntimeException.class, () -> GpxWriter.toFile(gpx, destination.toString()));
+        assertEquals(previousContents, Files.readString(destination));
+        try (Stream<Path> files = Files.list(directory)) {
+            assertEquals(List.of(destination), files.toList());
+        }
+
+        gpx.setExtensions(null);
+        GpxWriter.toFile(gpx, destination.toString());
+        assertEquals(canonicalizedGpxString, canonicalize(Files.readString(destination)));
     }
 
     private static String canonicalize(final String xmlInput) throws Exception {
