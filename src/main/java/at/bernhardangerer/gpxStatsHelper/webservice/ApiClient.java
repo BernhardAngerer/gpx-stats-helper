@@ -8,17 +8,23 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.util.Objects;
 
 public final class ApiClient {
 
     private final HttpClient client;
 
     public ApiClient() {
-        this.client = HttpClient.newHttpClient();
+        this(HttpClient.newHttpClient());
     }
 
-    ApiClient(final HttpClient client) {
-        this.client = client;
+    /**
+     * Creates a transport backed by the supplied HTTP client.
+     *
+     * @param client the HTTP client to use
+     */
+    public ApiClient(final HttpClient client) {
+        this.client = Objects.requireNonNull(client, "HTTP client must not be null");
     }
 
     /**

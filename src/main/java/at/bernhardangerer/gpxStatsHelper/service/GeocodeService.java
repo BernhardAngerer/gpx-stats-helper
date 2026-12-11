@@ -8,29 +8,55 @@ import com.topografix.model.Waypoint;
 import org.apache.hc.core5.net.URIBuilder;
 
 import java.io.IOException;
+import java.net.URI;
 import java.net.URISyntaxException;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.time.Duration;
+import java.util.Objects;
 
 public final class GeocodeService {
 
-    /**
-     * API Documentation: https://nominatim.org/release-docs/develop/api/Overview/
-     */
-    private static final String REVERSE_BASE_URL = PropertyUtil.loadConfigValue("reverseBaseUrl");
+    private static final String DEFAULT_USER_AGENT = "gpx-stats-helper (https://github.com/BernhardAngerer/gpx-stats-helper)";
+    private static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(5);
+    private static final Duration REQUEST_TIMEOUT = Duration.ofSeconds(10);
     private static final String ZERO = "0";
     private static final String ONE = "1";
     private static final int EIGHTEEN = 18;
+    private final URI endpoint;
     private final ApiClient client;
+    private final String userAgent;
 
     public GeocodeService() {
-        this.client = new ApiClient();
-    }
-
-    GeocodeService(final ApiClient client) {
-        this.client = client;
+        this(URI.create(PropertyUtil.loadConfigValue("reverseBaseUrl")),
+                HttpClient.newBuilder().connectTimeout(CONNECT_TIMEOUT).build());
     }
 
     /**
-     * Performs reverse geocoding for the specified latitude and longitude using the OpenStreetMap Nominatim API,
+     * Uses a Nominatim-compatible endpoint and the supplied HTTP transport settings.
+     *
+     * @param endpoint the full reverse-geocoding endpoint URI
+     * @param client the HTTP client to use
+     */
+    public GeocodeService(final URI endpoint, final HttpClient client) {
+        this(endpoint, client, DEFAULT_USER_AGENT);
+    }
+
+    /**
+     * Uses a Nominatim-compatible endpoint, HTTP client, and application identifier.
+     *
+     * @param endpoint the full reverse-geocoding endpoint URI
+     * @param client the HTTP client to use
+     * @param userAgent the application's identifying User-Agent header value
+     */
+    public GeocodeService(final URI endpoint, final HttpClient client, final String userAgent) {
+        this.endpoint = Objects.requireNonNull(endpoint, "Endpoint must not be null");
+        this.client = new ApiClient(client);
+        this.userAgent = Objects.requireNonNull(userAgent, "User-Agent must not be null");
+    }
+
+    /**
+     * Performs reverse geocoding for the specified latitude and longitude using the configured endpoint,
      * and returns the result in JSON format.
      *
      * @param lat the latitude value as a string
@@ -59,12 +85,11 @@ public final class GeocodeService {
      */
     public String reverseGeocodeAsJson(final Waypoint waypoint)
             throws IOException, WebserviceCallException, InterruptedException, URISyntaxException {
-        return reverseGeocode(waypoint.getLat().toString(), waypoint.getLon().toString(), OutputFormat.JSON,
-                EIGHTEEN, true, false, false, false);
+        return reverseGeocodeAsJson(waypoint.getLat().toString(), waypoint.getLon().toString());
     }
 
     /**
-     * Executes a reverse geocoding request to the OpenStreetMap Nominatim API with advanced options.
+     * Executes a reverse geocoding request with advanced options.
      *
      * @param lat the latitude as a string
      * @param lon the longitude as a string
@@ -85,7 +110,7 @@ public final class GeocodeService {
                                  final boolean addressDetails, final boolean extraTags, final boolean nameDetails,
                                  final boolean polygonSvg)
             throws IOException, WebserviceCallException, InterruptedException, URISyntaxException {
-        final URIBuilder builder = new URIBuilder(REVERSE_BASE_URL);
+        final URIBuilder builder = new URIBuilder(endpoint);
         builder.setParameter("lat", lat);
         builder.setParameter("lon", lon);
         builder.setParameter("format", outputFormat.getFormat());
@@ -95,6 +120,11 @@ public final class GeocodeService {
         builder.setParameter("namedetails", nameDetails ? ONE : ZERO);
         builder.setParameter("polygon_svg", polygonSvg ? ONE : ZERO);
 
-        return client.sendHttpRequest(builder.build());
+        final HttpRequest request = HttpRequest.newBuilder(builder.build())
+                .timeout(REQUEST_TIMEOUT)
+                .header("User-Agent", userAgent)
+                .GET()
+                .build();
+        return client.send(request);
     }
 }

@@ -2,6 +2,7 @@ package at.bernhardangerer.gpxStatsHelper;
 
 import at.bernhardangerer.gpxStatsHelper.enumeration.SlopeSensitivity;
 import at.bernhardangerer.gpxStatsHelper.enumeration.StepRoundingMode;
+import at.bernhardangerer.gpxStatsHelper.exception.WebserviceCallException;
 import at.bernhardangerer.gpxStatsHelper.model.AscentDescentPair;
 import at.bernhardangerer.gpxStatsHelper.model.BoundingBox;
 import at.bernhardangerer.gpxStatsHelper.model.DateTimeSegments;
@@ -27,16 +28,21 @@ import at.bernhardangerer.gpxStatsHelper.util.SpeedAvgCalculator;
 import at.bernhardangerer.gpxStatsHelper.util.SpeedMaxCalculator;
 import at.bernhardangerer.gpxStatsHelper.util.TrackUtil;
 import at.bernhardangerer.gpxStatsHelper.util.WaypointUtil;
+import com.google.gson.JsonParseException;
 import com.topografix.model.Gpx;
 import com.topografix.model.Track;
 import com.topografix.model.Waypoint;
 
+import java.io.IOException;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.net.URISyntaxException;
 import java.time.format.DateTimeFormatter;
 import java.time.format.FormatStyle;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static at.bernhardangerer.gpxStatsHelper.util.Constants.CET;
@@ -60,7 +66,6 @@ import static at.bernhardangerer.gpxStatsHelper.util.WaypointUtil.formatWaypoint
 
 public final class Example {
     private static final DateTimeFormatter DATE_TIME_FORMATTER = DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM);
-    private static final GeocodeService GEOCODE_SERVICE = new GeocodeService();
     private static final String GEOPOSITION = " - Geoposition";
 
     private Example() {
@@ -69,11 +74,12 @@ public final class Example {
     /**
      * Load an example GPX file and calculate statistic parameters.
      *
-     * @param args optional commandLine arguments
+     * @param args pass {@code --geocode} to request place names from the reverse-geocoding service
      */
     @SuppressWarnings({"checkstyle:UncommentedMain", "checkstyle:MultipleStringLiterals", "checkstyle:AvoidEscapedUnicodeCharacters",
         "checkstyle:MethodLength", "checkstyle:JavaNCSS"})
     public static void main(final String[] args) {
+        final GeocodeService geocodeService = Arrays.asList(args).contains("--geocode") ? new GeocodeService() : null;
         final String pathName = "example/example1.gpx";
         final Gpx gpx = GpxReader.fromClasspath(pathName);
         System.out.println("File: \"" + pathName + ESCAPE_DOUBLE_QUOTES);
@@ -238,37 +244,48 @@ public final class Example {
             System.out.println("\n\uD83D\uDD04 Coordinate Format Conversion");
             System.out.println(formatWaypoint(firstWaypoint, false) + " -> " + GeoCoordinateConverter.waypointToDms(firstWaypoint));
 
-            System.out.println("\n\uD83D\uDDE3\uFE0F Geolocation Metadata");
-            final GeocodeReverseModel startPos = getGeocodeReverseModel(firstWaypoint);
-            if (GeocodeUtil.isBounded(lastWaypoint.getLat().doubleValue(),
-                    lastWaypoint.getLon().doubleValue(), startPos.getBoundingBox()[0],
-                    startPos.getBoundingBox()[2], startPos.getBoundingBox()[1], startPos.getBoundingBox()[THREE])) {
-                printPositionDescription("Start = End" + GEOPOSITION, startPos);
-                printPositionUrl("Start = End" + GEOPOSITION, firstWaypoint);
-            } else {
-                printPositionDescription("Start" + GEOPOSITION, startPos);
-                printPositionUrl("Start" + GEOPOSITION, firstWaypoint);
-                final GeocodeReverseModel endPos = getGeocodeReverseModel(lastWaypoint);
-                printPositionDescription("End" + GEOPOSITION, endPos);
-                printPositionUrl("End" + GEOPOSITION, lastWaypoint);
+            if (geocodeService != null && !Thread.currentThread().isInterrupted()) {
+                printGeolocation(geocodeService, firstWaypoint, lastWaypoint);
             }
-
         }
     }
 
-    private static GeocodeReverseModel getGeocodeReverseModel(final Waypoint waypoint) {
+    @SuppressWarnings("checkstyle:AvoidEscapedUnicodeCharacters")
+    private static void printGeolocation(final GeocodeService service, final Waypoint firstWaypoint, final Waypoint lastWaypoint) {
+        System.out.println("\n\uD83D\uDDE3\uFE0F Geolocation Metadata");
+        System.out.println("Geocoding data: OpenStreetMap contributors (https://www.openstreetmap.org/copyright)");
         try {
-            return GeocodeUtil.convertFromJson(GEOCODE_SERVICE.reverseGeocodeAsJson(waypoint));
-        } catch (Exception e) {
-            throw new RuntimeException(e);
+            final GeocodeReverseModel startPos = getGeocodeReverseModel(service, firstWaypoint);
+            final double[] bounds = startPos.getBoundingBox();
+            if (bounds != null && bounds.length > THREE && GeocodeUtil.isBounded(lastWaypoint.getLat().doubleValue(),
+                    lastWaypoint.getLon().doubleValue(), bounds[0], bounds[2], bounds[1], bounds[THREE])) {
+                printPosition("Start = End", startPos, firstWaypoint);
+            } else {
+                printPosition("Start", startPos, firstWaypoint);
+                final GeocodeReverseModel endPos = getGeocodeReverseModel(service, lastWaypoint);
+                printPosition("End", endPos, lastWaypoint);
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        } catch (IOException | URISyntaxException | WebserviceCallException | JsonParseException e) {
+            System.err.println("Reverse geocoding failed: " + e.getMessage());
         }
     }
 
-    private static void printPositionDescription(final String text, final GeocodeReverseModel pos) {
-        System.out.println(text + ": " + pos.getDisplayName());
+    private static GeocodeReverseModel getGeocodeReverseModel(final GeocodeService service, final Waypoint waypoint)
+            throws IOException, URISyntaxException, WebserviceCallException, InterruptedException {
+        // The example uses the public service. Space each lookup at least one second apart.
+        TimeUnit.SECONDS.sleep(1);
+        final GeocodeReverseModel result = GeocodeUtil.convertFromJson(service.reverseGeocodeAsJson(waypoint));
+        if (result == null) {
+            throw new IOException("Reverse-geocoding response was empty");
+        }
+        return result;
     }
 
-    private static void printPositionUrl(final String text, final Waypoint waypoint) {
+    private static void printPosition(final String label, final GeocodeReverseModel location, final Waypoint waypoint) {
+        final String text = label + GEOPOSITION;
+        System.out.println(text + ": " + location.getDisplayName());
         System.out.println(text + " URL: " + GeocodeUtil.createOpenStreetMapUrl(waypoint));
     }
 }
