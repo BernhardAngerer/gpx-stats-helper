@@ -4,9 +4,24 @@ import com.topografix.model.Track;
 import com.topografix.model.TrackSegment;
 import com.topografix.model.Waypoint;
 
+import java.util.Objects;
+import java.util.stream.Stream;
+
 public final class TrackUtil {
 
     private TrackUtil() {
+    }
+
+    static Stream<TrackSegment> populatedSegments(final Track track) {
+        return track == null ? Stream.empty() : track.getTrkseg().stream()
+                .filter(Objects::nonNull)
+                .filter(segment -> !segment.getTrkpt().isEmpty());
+    }
+
+    static Stream<Waypoint> waypoints(final Track track) {
+        return populatedSegments(track)
+                .flatMap(segment -> segment.getTrkpt().stream())
+                .filter(Objects::nonNull);
     }
 
     /**
@@ -18,13 +33,7 @@ public final class TrackUtil {
      * @return total count of {@link Waypoint}s, or {@code 0} if track is {@code null}, has no segments, or empty points
      */
     public static long countWaypoints(final Track track) {
-        if (track != null && track.getTrkseg() != null && !track.getTrkseg().isEmpty()) {
-            return track.getTrkseg().stream()
-                    .mapToLong(trackSegment -> trackSegment.getTrkpt().size())
-                    .sum();
-        }
-
-        return 0;
+        return waypoints(track).count();
     }
 
     /**
@@ -38,13 +47,7 @@ public final class TrackUtil {
      *         segments, or any waypoint is missing or lacks a timestamp
      */
     public static boolean allWaypointsWithTime(final Track track) {
-        if (track != null && track.getTrkseg() != null && !track.getTrkseg().isEmpty()) {
-            return track.getTrkseg().stream()
-                    .flatMap(trackSegment -> trackSegment.getTrkpt().stream())
-                    .allMatch(waypoint -> waypoint.getTime() != null);
-        }
-
-        return false;
+        return waypoints(track).findAny().isPresent() && waypoints(track).allMatch(waypoint -> waypoint.getTime() != null);
     }
 
     /**
@@ -58,13 +61,7 @@ public final class TrackUtil {
      *         segments, or any waypoint is missing or lacks elevation data
      */
     public static boolean allWaypointsWithElevation(final Track track) {
-        if (track != null && track.getTrkseg() != null && !track.getTrkseg().isEmpty()) {
-            return track.getTrkseg().stream()
-                    .flatMap(trackSegment -> trackSegment.getTrkpt().stream())
-                    .allMatch(waypoint -> waypoint.getEle() != null);
-        }
-
-        return false;
+        return waypoints(track).findAny().isPresent() && waypoints(track).allMatch(waypoint -> waypoint.getEle() != null);
     }
 
 }

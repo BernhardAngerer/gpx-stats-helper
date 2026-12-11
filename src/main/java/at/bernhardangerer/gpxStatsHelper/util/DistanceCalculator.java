@@ -149,11 +149,14 @@ public final class DistanceCalculator {
             return null;
         }
 
-        final ElevationProfile result = new ElevationProfile();
+        ElevationProfile result = null;
         for (final TrackSegment trackSegment : trackSegmentList) {
             final ElevationProfile profile = fromTrackSegment(trackSegment, sensitivity);
             if (profile == null) {
                 continue;
+            }
+            if (result == null) {
+                result = new ElevationProfile();
             }
 
             if (profile.getAscent() != null || profile.getFlat() != null || profile.getDescent() != null) {

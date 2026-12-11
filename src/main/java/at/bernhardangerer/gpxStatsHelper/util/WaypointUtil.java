@@ -1,7 +1,6 @@
 package at.bernhardangerer.gpxStatsHelper.util;
 
 import com.topografix.model.Track;
-import com.topografix.model.TrackSegment;
 import com.topografix.model.Waypoint;
 
 import java.math.BigDecimal;
@@ -18,42 +17,25 @@ public final class WaypointUtil {
     /**
      * Returns the first {@link Waypoint} in the provided {@link Track}.
      * <p>
-     * Looks into the first {@link TrackSegment} and returns its first {@link Waypoint}, if available.
+     * Skips empty track segments.
      *
      * @param track the GPX {@link Track} to examine
      * @return the first {@link Waypoint}, or {@code null} if none found
      */
     public static Waypoint findFirstWaypoint(final Track track) {
-        if (track != null && track.getTrkseg() != null && !track.getTrkseg().isEmpty()
-                && track.getTrkseg().get(0) != null && track.getTrkseg().get(0).getTrkpt() != null
-                && !track.getTrkseg().get(0).getTrkpt().isEmpty()) {
-            return track.getTrkseg()
-                .get(0)
-                .getTrkpt()
-                .get(0);
-        }
-        return null;
+        return TrackUtil.waypoints(track).findFirst().orElse(null);
     }
 
     /**
      * Returns the last {@link Waypoint} in the provided {@link Track}.
      * <p>
-     * Looks into the last {@link TrackSegment} and returns its last {@link Waypoint}, if available.
+     * Skips empty track segments.
      *
      * @param track the GPX {@link Track} to examine
      * @return the last {@link Waypoint}, or {@code null} if none found
      */
     public static Waypoint findLastWaypoint(final Track track) {
-        if (track != null && track.getTrkseg() != null && !track.getTrkseg().isEmpty()
-                && track.getTrkseg().get(track.getTrkseg().size() - 1) != null
-                && track.getTrkseg().get(track.getTrkseg().size() - 1).getTrkpt() != null
-                && !track.getTrkseg().get(track.getTrkseg().size() - 1).getTrkpt().isEmpty()) {
-            return track.getTrkseg()
-                    .get(track.getTrkseg().size() - 1)
-                    .getTrkpt()
-                    .get(track.getTrkseg().get(track.getTrkseg().size() - 1).getTrkpt().size() - 1);
-        }
-        return null;
+        return TrackUtil.waypoints(track).reduce((first, last) -> last).orElse(null);
     }
 
     /**
@@ -64,9 +46,9 @@ public final class WaypointUtil {
      * @return the {@link Waypoint} with the maximum distance from the reference, or {@code null} if not found
      */
     public static Waypoint findFarthestWaypoint(final Waypoint referencePosition, final Track track) {
-        if (referencePosition != null && track != null) {
-            return track.getTrkseg().stream()
-                    .flatMap(trackSegment -> trackSegment.getTrkpt().stream())
+        if (referencePosition != null && referencePosition.getLat() != null && referencePosition.getLon() != null) {
+            return TrackUtil.waypoints(track)
+                    .filter(waypoint -> waypoint.getLat() != null && waypoint.getLon() != null)
                     .max(Comparator.comparingDouble(waypoint -> calcDistance(referencePosition, waypoint)))
                     .orElse(null);
         }

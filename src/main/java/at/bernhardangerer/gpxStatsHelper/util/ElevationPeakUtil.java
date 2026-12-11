@@ -1,6 +1,7 @@
 package at.bernhardangerer.gpxStatsHelper.util;
 
 import at.bernhardangerer.gpxStatsHelper.model.ElevationExtremes;
+import com.topografix.model.Track;
 import com.topografix.model.Waypoint;
 import org.apache.commons.lang3.SerializationUtils;
 
@@ -13,6 +14,49 @@ import java.util.stream.Collectors;
 public final class ElevationPeakUtil {
 
     private ElevationPeakUtil() {
+    }
+
+    /**
+     * Finds positive peaks independently within each track segment.
+     *
+     * @param track the track to analyze
+     * @param thresholdInMeters the minimum elevation difference for a peak
+     * @return the peaks in track order
+     */
+    public static List<Waypoint> findPositivePeaksFromTrack(final Track track, final BigDecimal thresholdInMeters) {
+        return findFromTrack(track, thresholdInMeters, true);
+    }
+
+    /**
+     * Finds negative peaks independently within each track segment.
+     *
+     * @param track the track to analyze
+     * @param thresholdInMeters the minimum elevation difference for a peak
+     * @return the peaks in track order
+     */
+    public static List<Waypoint> findNegativePeaksFromTrack(final Track track, final BigDecimal thresholdInMeters) {
+        return findFromTrack(track, thresholdInMeters, false);
+    }
+
+    private static List<Waypoint> findFromTrack(final Track track, final BigDecimal thresholdInMeters, final boolean positivePeaks) {
+        validateThreshold(thresholdInMeters);
+        return TrackUtil.populatedSegments(track)
+                .flatMap(segment -> findInSegment(segment.getTrkpt(), thresholdInMeters, positivePeaks).stream())
+                .collect(Collectors.toList());
+    }
+
+    private static List<Waypoint> findInSegment(final List<Waypoint> waypoints, final BigDecimal thresholdInMeters,
+                                                final boolean positivePeaks) {
+        final List<Waypoint> peaks = new ArrayList<>();
+        int start = 0;
+        for (int end = 0; end < waypoints.size(); end++) {
+            if (waypoints.get(end) == null || waypoints.get(end).getEle() == null) {
+                peaks.addAll(find(waypoints.subList(start, end), thresholdInMeters, positivePeaks));
+                start = end + 1;
+            }
+        }
+        peaks.addAll(find(waypoints.subList(start, waypoints.size()), thresholdInMeters, positivePeaks));
+        return peaks;
     }
 
     /**
@@ -74,9 +118,7 @@ public final class ElevationPeakUtil {
 
     private static List<Waypoint> find(final List<Waypoint> waypoints, final BigDecimal thresholdInMeters,
                                        final boolean positivePeaks) {
-        if (thresholdInMeters == null || thresholdInMeters.compareTo(BigDecimal.ZERO) < 0) {
-            throw new IllegalArgumentException("Parameter thresholdInMeters must be greater than or equal to zero.");
-        }
+        validateThreshold(thresholdInMeters);
 
         final List<Waypoint> peaks = new ArrayList<>();
         if (isValidWaypointList(waypoints)) {
@@ -101,6 +143,12 @@ public final class ElevationPeakUtil {
         }
 
         return peaks;
+    }
+
+    private static void validateThreshold(final BigDecimal thresholdInMeters) {
+        if (thresholdInMeters == null || thresholdInMeters.signum() < 0) {
+            throw new IllegalArgumentException("Parameter thresholdInMeters must be greater than or equal to zero.");
+        }
     }
 
     private static boolean isValidWaypointList(final List<Waypoint> waypoints) {

@@ -2,11 +2,10 @@ package at.bernhardangerer.gpxStatsHelper.util;
 
 import at.bernhardangerer.gpxStatsHelper.model.BoundingBox;
 import com.topografix.model.Track;
-import com.topografix.model.TrackSegment;
 import com.topografix.model.Waypoint;
 
 import java.math.BigDecimal;
-import java.util.Comparator;
+import java.util.Iterator;
 
 public final class GeographicExtentUtil {
 
@@ -19,30 +18,31 @@ public final class GeographicExtentUtil {
      * <p>
      * The bounding box is useful for auto-zooming maps, validating coordinate ranges, or slicing datasets.
      *
-     * @param track the GPX {@link Track} to analyze; must contain at least one {@link TrackSegment}
-     *              with non-empty {@link Waypoint} lists
+     * @param track the GPX {@link Track} to analyze
      * @return a {@link BoundingBox} representing minLat, minLon, maxLat, maxLon;
-     *         or {@code null} if the track or its segments are null/empty
+     *         or {@code null} if the track has no waypoints with coordinates
      */
     public static BoundingBox findBounding(final Track track) {
-        if (track != null && track.getTrkseg() != null && !track.getTrkseg().isEmpty()) {
-            final BigDecimal minLat = track.getTrkseg().stream()
-                    .flatMap(trackSegment -> trackSegment.getTrkpt().stream())
-                    .min(Comparator.comparing(Waypoint::getLat)).get().getLat();
-            final BigDecimal minLon = track.getTrkseg().stream()
-                    .flatMap(trackSegment -> trackSegment.getTrkpt().stream())
-                    .min(Comparator.comparing(Waypoint::getLon)).get().getLon();
-            final BigDecimal maxLat = track.getTrkseg().stream()
-                    .flatMap(trackSegment -> trackSegment.getTrkpt().stream())
-                    .max(Comparator.comparing(Waypoint::getLat)).get().getLat();
-            final BigDecimal maxLon = track.getTrkseg().stream()
-                    .flatMap(trackSegment -> trackSegment.getTrkpt().stream())
-                    .max(Comparator.comparing(Waypoint::getLon)).get().getLon();
-
-            return new BoundingBox(minLat, minLon, maxLat, maxLon);
+        final Iterator<Waypoint> points = TrackUtil.waypoints(track)
+                .filter(waypoint -> waypoint.getLat() != null && waypoint.getLon() != null)
+                .iterator();
+        if (!points.hasNext()) {
+            return null;
         }
 
-        return null;
+        final Waypoint first = points.next();
+        BigDecimal minLat = first.getLat();
+        BigDecimal minLon = first.getLon();
+        BigDecimal maxLat = minLat;
+        BigDecimal maxLon = minLon;
+        while (points.hasNext()) {
+            final Waypoint waypoint = points.next();
+            minLat = minLat.min(waypoint.getLat());
+            minLon = minLon.min(waypoint.getLon());
+            maxLat = maxLat.max(waypoint.getLat());
+            maxLon = maxLon.max(waypoint.getLon());
+        }
+        return new BoundingBox(minLat, minLon, maxLat, maxLon);
     }
 
 }

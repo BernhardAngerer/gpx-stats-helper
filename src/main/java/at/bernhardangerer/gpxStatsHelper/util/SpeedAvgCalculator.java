@@ -15,7 +15,11 @@ public final class SpeedAvgCalculator {
 
     static TimedDistance fromWaypoints(final Waypoint fromWaypoint, final Waypoint toWaypoint) {
         final TimedDistance interval = TimedDistance.between(fromWaypoint, toWaypoint);
-        return interval != null && interval.speed() > MOTION_MIN_SPEED ? interval : null;
+        return interval != null && isInMotion(interval) ? interval : null;
+    }
+
+    static boolean isInMotion(final TimedDistance interval) {
+        return interval.speed() > MOTION_MIN_SPEED;
     }
 
     static TimedDistance fromWaypointList(final List<Waypoint> waypointList) {

@@ -2,17 +2,39 @@ package at.bernhardangerer.gpxStatsHelper.util;
 
 import at.bernhardangerer.gpxStatsHelper.enumeration.SlopeSensitivity;
 import at.bernhardangerer.gpxStatsHelper.enumeration.StepRoundingMode;
+import com.topografix.model.Track;
 import com.topografix.model.Waypoint;
 
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 import static at.bernhardangerer.gpxStatsHelper.util.RoundingUtil.roundToStep;
 
 public final class SlopeCalculator {
 
     private SlopeCalculator() {
+    }
+
+    /**
+     * Computes and adds slope histograms for the individual segments of a track.
+     * Each smoothing window stays within its own track segment.
+     *
+     * @param track the track to analyze
+     * @param percentageStep the slope percentage bucket size
+     * @param stepRoundingMode the rounding strategy for slope buckets
+     * @param sensitivity the slope smoothing settings
+     * @return the distances in meters by slope percentage bucket, or an empty map if there are no usable pairs
+     */
+    public static Map<Integer, Double> fromTrack(final Track track, final int percentageStep,
+                                                 final StepRoundingMode stepRoundingMode, final SlopeSensitivity sensitivity) {
+        final Map<Integer, Double> result = new HashMap<>();
+        TrackUtil.populatedSegments(track)
+                .map(segment -> fromWaypointList(segment.getTrkpt(), percentageStep, stepRoundingMode, sensitivity))
+                .filter(Objects::nonNull)
+                .forEach(buckets -> buckets.forEach((slope, distance) -> result.merge(slope, distance, Double::sum)));
+        return result;
     }
 
     /**

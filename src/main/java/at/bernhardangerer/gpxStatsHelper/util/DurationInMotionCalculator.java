@@ -43,4 +43,14 @@ public final class DurationInMotionCalculator {
         }
         return null;
     }
+
+    /**
+     * Calculates recorded time at rest using {@link DurationInRestCalculator#fromTrack(Track)}.
+     *
+     * @param track the track to analyze
+     * @return the duration at rest, or {@code null} if there are no usable timed pairs
+     */
+    public static Long atRestFromTrack(final Track track) {
+        return DurationInRestCalculator.fromTrack(track);
+    }
 }

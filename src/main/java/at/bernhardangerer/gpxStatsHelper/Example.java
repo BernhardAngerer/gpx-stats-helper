@@ -12,6 +12,7 @@ import at.bernhardangerer.gpxStatsHelper.service.GeocodeService;
 import at.bernhardangerer.gpxStatsHelper.util.DateTimeUtil;
 import at.bernhardangerer.gpxStatsHelper.util.DistanceCalculator;
 import at.bernhardangerer.gpxStatsHelper.util.DurationInMotionCalculator;
+import at.bernhardangerer.gpxStatsHelper.util.DurationInRestCalculator;
 import at.bernhardangerer.gpxStatsHelper.util.ElevationCalculator;
 import at.bernhardangerer.gpxStatsHelper.util.ElevationExtremesCalculator;
 import at.bernhardangerer.gpxStatsHelper.util.ElevationPeakUtil;
@@ -102,15 +103,19 @@ public final class Example {
 
         int count = 1;
         for (final Track track : gpx.getTrk()) {
-            System.out.println("\n### Track Nr. " + count
+            System.out.println("\n### Track Nr. " + count++
                     + (track.getName() != null ? " - \"" + track.getName() + ESCAPE_DOUBLE_QUOTES : "") + " ###");
 
             System.out.println("\n\uD83E\uDDED General Track Info");
             final long numberOfWaypoints = TrackUtil.countWaypoints(track);
             System.out.println("Number Of Waypoints: " + numberOfWaypoints);
+            if (numberOfWaypoints == 0) {
+                continue;
+            }
 
             System.out.println("\n\uD83D\uDCCF Distance & Elevation");
-            final ElevationProfile distance = DistanceCalculator.fromTrack(track, slopeSensitivity);
+            final ElevationProfile profile = DistanceCalculator.fromTrack(track, slopeSensitivity);
+            final ElevationProfile distance = profile == null ? new ElevationProfile() : profile;
             final double totalDistance = distance.sum().doubleValue();
             System.out.println("Distance (Total): " + TWO_DECIMAL_FORMAT.format(totalDistance / ONE_THOUSAND) + SPACE + KM);
             System.out.println("Distance (Ascent): "
@@ -153,8 +158,8 @@ public final class Example {
             }
 
             final int percentageStep = 10;
-            final Map<Integer, Double> percentageStepMap = SlopeCalculator.fromWaypointList(
-                    track.getTrkseg().get(0).getTrkpt(), percentageStep, StepRoundingMode.DOWN, slopeSensitivity);
+            final Map<Integer, Double> percentageStepMap =
+                    SlopeCalculator.fromTrack(track, percentageStep, StepRoundingMode.DOWN, slopeSensitivity);
             percentageStepMap.entrySet().stream()
                     .sorted(Map.Entry.<Integer, Double>comparingByKey().reversed())
                     .forEach(entry -> System.out.println(
@@ -179,8 +184,8 @@ public final class Example {
                 System.out.println("Duration (Motion): " + convertFromSeconds(durationInMotion).format() + SPACE + H);
             }
 
-            if (durationTotal != null && durationInMotion != null) {
-                final long durationAtRest = durationTotal - durationInMotion;
+            final Long durationAtRest = DurationInRestCalculator.fromTrack(track);
+            if (durationAtRest != null) {
                 System.out.println("Duration (Rest): " + convertFromSeconds(durationAtRest).format() + SPACE + H);
             }
 
@@ -202,7 +207,7 @@ public final class Example {
                 System.out.println("Speed (Average): " + ONE_DECIMAL_FORMAT.format(averageSpeed) + SPACE + KMPH);
             }
 
-            if (durationTotal != null) {
+            if (durationTotal != null && totalDistance > 0) {
                 final double paceTotal = PaceUtil.calculatePace(totalDistance, durationTotal);
                 System.out.println("Pace Average (Total): " + PaceUtil.format(paceTotal) + SPACE + MIN_PER_KM);
             }
@@ -219,13 +224,13 @@ public final class Example {
             System.out.println("Farthest Point: " + formatWaypoint(farthestWaypoint));
 
             final List<Waypoint> positivePeaks =
-                    ElevationPeakUtil.findPositivePeaks(track.getTrkseg().get(0).getTrkpt(), BigDecimal.valueOf(ONE_HUNDRED));
+                    ElevationPeakUtil.findPositivePeaksFromTrack(track, BigDecimal.valueOf(ONE_HUNDRED));
             final AtomicInteger counter = new AtomicInteger(0);
             positivePeaks.forEach(
                     waypoint -> System.out.println("Positive Peak " + counter.incrementAndGet() + ": " + formatWaypoint(waypoint)));
 
             final List<Waypoint> negativePeaks =
-                    ElevationPeakUtil.findNegativePeaks(track.getTrkseg().get(0).getTrkpt(), BigDecimal.valueOf(ONE_HUNDRED));
+                    ElevationPeakUtil.findNegativePeaksFromTrack(track, BigDecimal.valueOf(ONE_HUNDRED));
             counter.set(0);
             negativePeaks.forEach(
                     waypoint -> System.out.println("Negative Peak " + counter.incrementAndGet() + ": " + formatWaypoint(waypoint)));
@@ -248,7 +253,6 @@ public final class Example {
                 printPositionUrl("End" + GEOPOSITION, lastWaypoint);
             }
 
-            count++;
         }
     }
 

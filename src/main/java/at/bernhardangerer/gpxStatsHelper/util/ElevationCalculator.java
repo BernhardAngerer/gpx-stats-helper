@@ -82,28 +82,24 @@ public final class ElevationCalculator {
      * Aggregates ascent and descent across a list of track segments.
      *
      * @param trackSegmentList list of {@link TrackSegment}
-     * @return combined ascent and descent, or {@code null} if input is invalid
+     * @return combined ascent and descent, or {@code null} if there are no pairs or elevation data is incomplete
      */
     static AscentDescentPair fromTrackSegmentList(final List<TrackSegment> trackSegmentList) {
         if (trackSegmentList != null && !trackSegmentList.isEmpty()) {
-            final AscentDescentPair delta = new AscentDescentPair();
+            AscentDescentPair delta = null;
             for (final TrackSegment trackSegment : trackSegmentList) {
+                if (trackSegment == null || trackSegment.getTrkpt().size() < 2) {
+                    continue;
+                }
                 final AscentDescentPair elevation = fromTrackSegment(trackSegment);
-                if (elevation != null) {
-                    if (delta.getAscent() == null) {
-                        delta.setAscent(BigDecimal.ZERO);
-                    }
-                    if (delta.getDescent() == null) {
-                        delta.setDescent(BigDecimal.ZERO);
-                    }
-                    if (elevation.getAscent() != null) {
-                        delta.setAscent(delta.getAscent().add(elevation.getAscent()));
-                    }
-                    if (elevation.getDescent() != null) {
-                        delta.setDescent(delta.getDescent().add(elevation.getDescent()));
-                    }
-                } else {
+                if (elevation == null) {
                     return null;
+                }
+                if (delta == null) {
+                    delta = elevation;
+                } else {
+                    delta.setAscent(delta.getAscent().add(elevation.getAscent()));
+                    delta.setDescent(delta.getDescent().add(elevation.getDescent()));
                 }
             }
             return delta;
